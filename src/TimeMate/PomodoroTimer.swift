@@ -13,12 +13,20 @@ class PomodoroTimer: ObservableObject {
   @Published var state: PomodoroState = .idle {
     didSet {
       refreshCanExtend()
-      if state != oldValue { updateIdleWatch() }
+      if state != oldValue {
+        if state != .active { isBreakScreenDismissed = false }
+        updateIdleWatch()
+        updateReopenWatch()
+      }
     }
   }
   @Published var currentSessionType: SessionType = .focus {
     didSet {
-      if currentSessionType != oldValue { updateIdleWatch() }
+      if currentSessionType != oldValue {
+        isBreakScreenDismissed = false
+        updateIdleWatch()
+        updateReopenWatch()
+      }
     }
   }
   @Published var focusSessionsCompleted: Int = 0 {
@@ -35,7 +43,17 @@ class PomodoroTimer: ObservableObject {
   /// The break was put off with `postponeBreak(minutes:)`: the countdown runs
   /// until the break comes back, and the break overlay stays hidden.
   @Published private(set) var isBreakPostponed: Bool = false {
-    didSet { refreshCanExtend() }
+    didSet {
+      refreshCanExtend()
+      if isBreakPostponed { isBreakScreenDismissed = false }
+    }
+  }
+  /// The break screen of the running break was put away with the mouse or keyboard
+  /// (`OverlayDismissGesture`) while the break keeps running. Cleared when the break
+  /// stops running, ends, is skipped or postponed, or the screen comes back
+  /// (`reopenBreakScreen`).
+  @Published var isBreakScreenDismissed = false {
+    didSet { if isBreakScreenDismissed != oldValue { updateReopenWatch() } }
   }
   /// Whether "+5 min" / "Add Time" can still lengthen the session: false once it
   /// reaches the 180-minute limit or while a break is postponed, so the buttons
@@ -122,6 +140,9 @@ class PomodoroTimer: ObservableObject {
   let scheduleIdleCheck: (TimeInterval, @escaping () -> Void) -> AnyCancellable
   /// The next idle check (`updateIdleWatch`); `nil` when none is due.
   var idleWatch: AnyCancellable?
+  /// The next look at the idle time while the break screen is put away
+  /// (`updateReopenWatch`); `nil` when none is due.
+  var reopenWatch: AnyCancellable?
   /// Runs a block once after a delay (`scheduleOnMainRunLoop`); the heads-up
   /// before focus ends uses it. Tests collect the blocks and run them.
   let scheduleEndingSoonCheck: (TimeInterval, @escaping () -> Void) -> AnyCancellable
@@ -242,7 +263,7 @@ class PomodoroTimer: ObservableObject {
         SettingsKey.autoStartNextSession, SettingsKey.autoStartBreaks, SettingsKey.autoStartFocus,
         SettingsKey.keepBreakScreenOpen, SettingsKey.overlayEnabled,
         SettingsKey.overlaySkipFullscreen, SettingsKey.overlayWaitDuringCalls,
-        SettingsKey.breakThroughFocus,
+        SettingsKey.overlayReopenDelay, SettingsKey.breakThroughFocus,
         SettingsKey.idlePauseMinutes, SettingsKey.resumeOnReturn, SettingsKey.sessionLabel,
         SettingsKey.endingSoonMinutes,
       ]
@@ -465,7 +486,7 @@ class PomodoroTimer: ObservableObject {
 
       switch SessionSequence.completion(
         of: currentSessionType, keepBreakScreenOpen: keepBreakScreenOpen,
-        breakScreenShown: breakScreenCanShow)
+        breakScreenShown: breakScreenShowsAtEnd)
       {
       case .waitOnBreakScreen:
         isWaitingToContinue = true
@@ -624,6 +645,7 @@ class PomodoroTimer: ObservableObject {
   /// length, the long break interval...) schedules it again with the new text.
   func handleDefaultsChange() {
     updateIdleWatch()
+    updateReopenWatch()
     syncFallbackNotification()
     updateEndingSoonWatch()
     guard state == .idle, !isWaitingToContinue,

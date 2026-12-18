@@ -49,6 +49,12 @@ enum SettingsKey {
   /// The break screen waits while another app keeps the display awake (a call, screen
   /// sharing, a video); off by default, since a video alone also does it.
   static let overlayWaitDuringCalls = "overlayWaitDuringCalls"
+  /// Moving the mouse or pressing a key puts the break screen away, after a moment of
+  /// quiet; the break keeps running (on by default, `OverlayDismissGesture`).
+  static let overlayDismissGesture = "overlayDismissGesture"
+  /// Seconds without input after which a break screen put away comes back while the
+  /// break runs; 0 = never (`BreakOverlayReopenPolicy`).
+  static let overlayReopenDelay = "overlayReopenDelay"
   static let autoStartOnLaunch = "autoStartOnLaunch"
   /// Open the popover also when the app starts at login (off by default).
   static let showTimerAtLogin = "showTimerAtLogin"
@@ -89,6 +95,8 @@ enum SettingsKey {
       SettingsKey.overlayEnabled: true,
       SettingsKey.overlaySkipFullscreen: true,
       SettingsKey.overlayWaitDuringCalls: false,
+      SettingsKey.overlayDismissGesture: true,
+      SettingsKey.overlayReopenDelay: BreakOverlayReopenPolicy.defaultSeconds,
       SettingsKey.notificationsEnabled: true,
       SettingsKey.breakThroughFocus: true,
       SettingsKey.keepAwake: false,

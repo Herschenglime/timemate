@@ -12,6 +12,9 @@ struct AlertsSection: View {
   @AppStorage(SettingsKey.overlayWaitDuringCalls) private var overlayWaitDuringCalls = false
   @AppStorage(SettingsKey.overlaySkipDelay) private var skipDelay =
     BreakOverlayAccessibility.defaultSkipDelay
+  @AppStorage(SettingsKey.overlayDismissGesture) private var overlayDismissGesture = true
+  @AppStorage(SettingsKey.overlayReopenDelay) private var overlayReopenDelay =
+    BreakOverlayReopenPolicy.defaultSeconds
   @AppStorage(SettingsKey.alarmSound) private var alarmSound = AlarmSound.defaultName
   /// Unset until the user picks one; the break end then sounds like the alarm.
   @AppStorage(SettingsKey.breakEndSound) private var breakEndSound: String?
@@ -76,6 +79,27 @@ struct AlertsSection: View {
             Text(String(format: NSLocalizedString("%d s", comment: ""), skipDelay)))
       }
       .help("Seconds before the Skip button appears on the break screen (0 shows it right away).")
+      SettingsToggleRow(titleKey: "Dismiss with mouse or keyboard", isOn: $overlayDismissGesture)
+        .disabled(!overlayEnabled)
+        .help(
+          "Once the Skip button is available and you have been still for a moment, moving the mouse, pressing a key, clicking or scrolling puts the break screen away while the break keeps running. When the break is over, it starts the next session."
+        )
+      HStack {
+        Text("Show again after")
+        Spacer(minLength: 12)
+        Picker("", selection: $overlayReopenDelay) {
+          ForEach(BreakOverlayReopenPolicy.choices, id: \.self) { seconds in
+            Text(verbatim: BreakOverlayReopenPolicy.label(seconds: seconds)).tag(seconds)
+          }
+        }
+        .labelsHidden()
+        .accessibilityLabel(Text("Show again after"))
+        .fixedSize()
+      }
+      .disabled(!overlayEnabled || !overlayDismissGesture)
+      .help(
+        "A break screen you put away comes back after this long without keyboard, mouse or trackpad input, while the break is still running."
+      )
 
       SoundPickerRow(
         titleKey: "Alarm Sound", previewKey: "Preview Alarm Sound", selection: $alarmSound,

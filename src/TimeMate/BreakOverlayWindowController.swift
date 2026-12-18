@@ -52,6 +52,15 @@ class BreakOverlayWindowController: NSObject {
   private var cancellables = Set<AnyCancellable>()
   private var defaultsObserver: DefaultsObserver?
   private var eventMonitor: Any?
+  /// Pointer, click and scroll input on the break screen, for the dismiss gesture.
+  private var gestureMonitor: Any?
+  /// Pointer moves while another app gets them (TimeMate not in front).
+  private var globalMotionMonitor: Any?
+  private var dismissGesture = OverlayDismissGesture()
+  /// The timer's "break screen put away" flag, as last published.
+  private var isDismissed = false
+  /// Seconds on the clock of `NSEvent.timestamp`; replaced in tests.
+  private let eventClock: () -> TimeInterval
   private var screenObserver: NSObjectProtocol?
   /// While the break screen waits for the frontmost app to leave full screen: the
   /// Space and app-switch observers, a click monitor, a settle re-check and a slow
@@ -136,9 +145,11 @@ class BreakOverlayWindowController: NSObject {
     runFade: @escaping FadeRunner = BreakOverlayWindowController.animateFade,
     screenChangeDelay: TimeInterval? = BreakOverlayWindowController.screenChangeDelay,
     tip: @escaping () -> String = RelaxationTips.random,
-    screens: @escaping () -> [NSScreen] = { NSScreen.screens }
+    screens: @escaping () -> [NSScreen] = { NSScreen.screens },
+    eventClock: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }
   ) {
     self.screens = screens
+    self.eventClock = eventClock
     self.isFullscreenProbe = isFullscreenProbe
     self.isDisplayKeptAwakeProbe = isDisplayKeptAwakeProbe
     self.workspaceNotificationCenter = workspaceNotificationCenter
@@ -194,6 +205,10 @@ class BreakOverlayWindowController: NSObject {
     pendingScreenRebuild = nil
     if let monitor = eventMonitor { NSEvent.removeMonitor(monitor) }
     eventMonitor = nil
+    if let monitor = gestureMonitor { NSEvent.removeMonitor(monitor) }
+    gestureMonitor = nil
+    if let monitor = globalMotionMonitor { NSEvent.removeMonitor(monitor) }
+    globalMotionMonitor = nil
   }
 
   /// Re-creates the windows for the new screen layout. A break screen that is fading out
@@ -252,6 +267,8 @@ class BreakOverlayWindowController: NSObject {
       window.isOpaque = false
       window.hasShadow = false
       window.ignoresMouseEvents = false
+      // Pointer moves reach the dismiss gesture (`OverlayDismissGesture`).
+      window.acceptsMouseMovedEvents = true
       window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
       window.isReleasedWhenClosed = false
       // Borderless windows show no title, but VoiceOver reads it to name the window.
@@ -285,6 +302,14 @@ class BreakOverlayWindowController: NSObject {
         isBreakPostponed: isPostponed)
     }
     .store(in: &cancellables)
+
+    // Published before the value changes: keep it, then evaluate with it.
+    timer.$isBreakScreenDismissed.removeDuplicates()
+      .sink { [weak self] dismissed in
+        self?.isDismissed = dismissed
+        self?.reevaluate()
+      }
+      .store(in: &cancellables)
 
     defaultsObserver = DefaultsObserver(
       defaults: defaults,
@@ -321,7 +346,14 @@ class BreakOverlayWindowController: NSObject {
       let isOverlayVisible = self.windows.contains { $0.isVisible }
       guard isOverlayVisible else { return event }
 
+      if event.keyCode != DoubleEscDetector.escKeyCode,
+        self.handleDismissInput(.key, at: event.timestamp)
+      {
+        return nil  // Consumed: the key put the break screen away.
+      }
       if event.keyCode == DoubleEscDetector.escKeyCode {
+        // Esc keeps its own meaning (twice to skip or continue) and counts as typing.
+        self.dismissGesture.reset(at: event.timestamp)
         if self.escDetector.registerPress() {
           switch BreakOverlayRules.escAction(
             isWaitingToContinue: self.timer.isWaitingToContinue,
@@ -336,6 +368,80 @@ class BreakOverlayWindowController: NSObject {
       }
       return event
     }
+    gestureMonitor = NSEvent.addLocalMonitorForEvents(
+      matching: [.mouseMoved, .leftMouseDown, .rightMouseDown, .scrollWheel]
+    ) { [weak self] event in
+      self?.handleDismissEvent(event)
+      return event
+    }
+    // Clicks and keys in other apps need permissions; pointer moves don't.
+    globalMotionMonitor = NSEvent.addGlobalMonitorForEvents(matching: .mouseMoved) {
+      [weak self] event in self?.handleDismissEvent(event)
+    }
+  }
+
+  /// What a pointer, click or scroll event means to the dismiss gesture.
+  static func dismissInput(for event: NSEvent) -> OverlayDismissGesture.Input? {
+    switch event.type {
+    case .mouseMoved:
+      let location =
+        event.window.map { $0.convertPoint(toScreen: event.locationInWindow) }
+        ?? event.locationInWindow
+      return .pointerMoved(location: location)
+    case .leftMouseDown, .rightMouseDown:
+      return .click
+    case .scrollWheel:
+      guard event.scrollingDeltaX != 0 || event.scrollingDeltaY != 0 else { return nil }
+      return .scroll(precise: event.hasPreciseScrollingDeltas)
+    default:
+      return nil
+    }
+  }
+
+  private func handleDismissEvent(_ event: NSEvent) {
+    guard let input = Self.dismissInput(for: event) else { return }
+    _ = handleDismissInput(input, at: event.timestamp)
+  }
+
+  /// Feeds one input to the dismiss gesture and acts on it: puts a running break's
+  /// screen away, or starts the next session from a break that has ended and waits.
+  /// Returns whether the input dismissed. Internal for tests.
+  @discardableResult
+  func handleDismissInput(_ input: OverlayDismissGesture.Input, at time: TimeInterval) -> Bool {
+    guard timer.overlayDismissGestureEnabled, isShowingOverlay,
+      windows.contains(where: { $0.isVisible })
+    else { return false }
+    let allowed = timer.isWaitingToContinue || model.countdown.canSkip
+    guard dismissGesture.handle(input, at: time, allowed: allowed) else { return false }
+    guard input == .click else {
+      dismissByGesture()
+      return true
+    }
+    // A click may land on a button (Skip, +5 min, Continue Work): let the button act
+    // first, and dismiss only if it changed nothing.
+    let before = gestureStateToken
+    DispatchQueue.main.async { [weak self] in
+      guard let self, self.isShowingOverlay, self.gestureStateToken == before else { return }
+      self.dismissByGesture()
+    }
+    return true
+  }
+
+  /// What a button on the break screen would change; a click that left it as it was
+  /// hit the background.
+  private var gestureStateToken: [AnyHashable] {
+    [
+      timer.state, timer.currentSessionType, timer.isWaitingToContinue,
+      timer.isBreakPostponed, timer.sessionLengthSeconds,
+    ]
+  }
+
+  private func dismissByGesture() {
+    if timer.isWaitingToContinue {
+      timer.continueWork()
+    } else {
+      timer.dismissBreakScreen()
+    }
   }
 
   private func handleStateChange(
@@ -347,9 +453,11 @@ class BreakOverlayWindowController: NSObject {
     lastState = (state, sessionType, isWaitingToContinue, isBreakPostponed)
     let settings = OverlaySettings(defaults: defaults)
     lastSettings = settings
-    let shouldShow = BreakOverlayRules.shouldShowOverlay(
+    let isDue = BreakOverlayRules.shouldShowOverlay(
       state: state, sessionType: sessionType, isWaiting: isWaitingToContinue,
       isPostponed: isBreakPostponed, enabled: settings.enabled)
+    // Put away with the mouse or keyboard: hidden while the break keeps running.
+    let shouldShow = isDue && !isDismissed
 
     let isVisible = windows.contains { $0.isVisible }
     let isFrontmostFullscreen =
@@ -395,7 +503,7 @@ class BreakOverlayWindowController: NSObject {
         postAnnouncement(BreakOverlayAccessibility.endAnnouncement())
       }
     } else {
-      if !shouldShow { timer.clearBreakScreenShown() }
+      if !isDue { timer.clearBreakScreenShown() }
       hideWindows(animated: animated)
     }
   }
@@ -503,6 +611,8 @@ class BreakOverlayWindowController: NSObject {
     if !wasFadingOut && windows.first?.isVisible == true && windows.first?.alphaValue == 1 {
       return
     }
+    // Appearing (or coming back): the dismiss gesture waits for a fresh quiet moment.
+    dismissGesture.reset(at: eventClock())
 
     let fadeDuration =
       animated

@@ -19,7 +19,7 @@ extension PomodoroTimer {
       interval: longBreakInterval)
     let completion = SessionSequence.completion(
       of: currentSessionType, keepBreakScreenOpen: keepBreakScreenOpen,
-      breakScreenShown: breakScreenCanShow)
+      breakScreenShown: breakScreenShowsAtEnd)
     let autoStarted = autoStart.shouldStart(next: next.sessionType) && completion == .advance
     return SessionNotification.request(
       forCompleted: currentSessionType, next: next.sessionType,

@@ -4,6 +4,10 @@ All notable changes to TimeMate are documented here. Format: [Keep a Changelog](
 
 ## [Unreleased]
 
+### Added
+
+- Move the mouse, press a key, click or scroll to put the break screen away while the break keeps running. It reacts only once the Skip button is available and you have been still for a moment, and comes back after 30 seconds without input (or the time you choose in Settings → Alerts & Sound). On a finished break, the same gesture starts the next session.
+
 ## [3.12] - 2026-12-15
 
 ### Added
