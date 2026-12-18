@@ -347,3 +347,7 @@
 "A soft sound and a notification shortly before a focus session ends, so you can reach a good stopping point. Not during breaks, and not for a session as short as the heads-up. The sound is silent when the alarm sound is None; the notification needs notifications enabled." = "A soft sound and a notification shortly before a focus session ends, so you can reach a good stopping point. Not during breaks, and not for a session as short as the heads-up. The sound is silent when the alarm sound is None; the notification needs notifications enabled.";
 "Focus ends in %@" = "Focus ends in %@";
 "Time to reach a good stopping point." = "Time to reach a good stopping point.";
+"Show cat animation" = "Show cat animation";
+"The playing cat on the break screen. It shows on the main display only." = "The playing cat on the break screen. It shows on the main display only.";
+"Show relaxation tips" = "Show relaxation tips";
+"A short reminder on the break screen, such as to drink water or relax your shoulders." = "A short reminder on the break screen, such as to drink water or relax your shoulders.";

@@ -347,3 +347,7 @@
 "A soft sound and a notification shortly before a focus session ends, so you can reach a good stopping point. Not during breaks, and not for a session as short as the heads-up. The sound is silent when the alarm sound is None; the notification needs notifications enabled." = "Âm thanh nhẹ và thông báo ngay trước khi phiên tập trung kết thúc, để bạn kịp dừng ở chỗ hợp lý. Không áp dụng cho giờ nghỉ, và không áp dụng cho phiên ngắn bằng thời gian nhắc. Âm thanh im lặng khi âm báo là None; thông báo cần bật thông báo.";
 "Focus ends in %@" = "Phiên tập trung kết thúc sau %@";
 "Time to reach a good stopping point." = "Đến lúc dừng ở chỗ hợp lý.";
+"Show cat animation" = "Hiện hoạt ảnh chú mèo";
+"The playing cat on the break screen. It shows on the main display only." = "Chú mèo đang chơi trên màn hình nghỉ. Chỉ hiện trên màn hình chính.";
+"Show relaxation tips" = "Hiện mẹo thư giãn";
+"A short reminder on the break screen, such as to drink water or relax your shoulders." = "Lời nhắc ngắn trên màn hình nghỉ, như uống nước hay thả lỏng vai.";

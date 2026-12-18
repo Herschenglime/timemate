@@ -377,7 +377,7 @@ class BreakOverlayWindowController: NSObject {
       let elapsed = windows.isEmpty ? timer.secondsSinceBreakScreenShown : nil
       let isNewlyShown = windows.isEmpty && elapsed == nil
       if windows.isEmpty {
-        model.chooseTip()
+        model.chooseContent()
         model.refreshToday()
         createWindows(skipsEntrance: elapsed != nil)
         startBreakCountdown(elapsed: elapsed ?? 0)

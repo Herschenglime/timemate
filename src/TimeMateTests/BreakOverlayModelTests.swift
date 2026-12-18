@@ -223,6 +223,68 @@ final class BreakOverlayModelTests: XCTestCase {
     XCTAssertEqual(model.tip, "tip 2")
     XCTAssertEqual(secondary.model.tip, "tip 2")
   }
+
+  func testCatAndTipShowByDefault() {
+    let model = BreakOverlayModel(timer: timer, defaults: defaults, tip: { "tip" })
+    XCTAssertTrue(model.showsCat)
+    XCTAssertTrue(model.showsTip)
+    XCTAssertEqual(model.tip, "tip")
+  }
+
+  func testHiddenTipsAreNotPicked() {
+    defaults.set(false, forKey: SettingsKey.overlayShowTip)
+    var picks = 0
+    let model = BreakOverlayModel(
+      timer: timer, defaults: defaults,
+      tip: {
+        picks += 1
+        return "tip \(picks)"
+      })
+    XCTAssertFalse(model.showsTip)
+    XCTAssertTrue(model.showsCat, "hiding the tip keeps the cat")
+    XCTAssertEqual(model.tip, "")
+
+    model.chooseContent()
+    model.chooseTip()
+    XCTAssertEqual(picks, 0, "no tip is picked while tips are off")
+    XCTAssertEqual(model.tip, "")
+  }
+
+  func testHiddenCatKeepsTheTip() {
+    defaults.set(false, forKey: SettingsKey.overlayShowCat)
+    let model = BreakOverlayModel(timer: timer, defaults: defaults, tip: { "tip" })
+    XCTAssertFalse(model.showsCat)
+    XCTAssertTrue(model.showsTip)
+    XCTAssertEqual(model.tip, "tip")
+  }
+
+  func testSettingsApplyFromTheNextBreakScreen() {
+    var picks = 0
+    let model = BreakOverlayModel(
+      timer: timer, defaults: defaults,
+      tip: {
+        picks += 1
+        return "tip \(picks)"
+      })
+    defaults.set(false, forKey: SettingsKey.overlayShowCat)
+    defaults.set(false, forKey: SettingsKey.overlayShowTip)
+    XCTAssertTrue(model.showsCat, "the break screen on show keeps its cat")
+    XCTAssertTrue(model.showsTip)
+    XCTAssertEqual(model.tip, "tip 1")
+
+    model.chooseContent()
+    XCTAssertFalse(model.showsCat)
+    XCTAssertFalse(model.showsTip)
+    XCTAssertEqual(model.tip, "")
+    XCTAssertEqual(picks, 1)
+
+    defaults.set(true, forKey: SettingsKey.overlayShowCat)
+    defaults.set(true, forKey: SettingsKey.overlayShowTip)
+    model.chooseContent()
+    XCTAssertTrue(model.showsCat)
+    XCTAssertTrue(model.showsTip)
+    XCTAssertEqual(model.tip, "tip 2", "turning tips back on picks a fresh one")
+  }
 }
 
 final class BreakOverlayModelTodayTests: XCTestCase {

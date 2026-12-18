@@ -4,6 +4,10 @@ All notable changes to TimeMate are documented here. Format: [Keep a Changelog](
 
 ## [Unreleased]
 
+### Added
+
+- The break screen's cat animation and relaxation tips can each be turned off in Settings → Alerts & Sound.
+
 ## [3.12] - 2026-12-15
 
 ### Added

@@ -49,6 +49,10 @@ enum SettingsKey {
   /// The break screen waits while another app keeps the display awake (a call, screen
   /// sharing, a video); off by default, since a video alone also does it.
   static let overlayWaitDuringCalls = "overlayWaitDuringCalls"
+  /// The playing cat on the break screen of the main display (on by default).
+  static let overlayShowCat = "overlayShowCat"
+  /// The relaxation tip on the break screen (on by default).
+  static let overlayShowTip = "overlayShowTip"
   static let autoStartOnLaunch = "autoStartOnLaunch"
   /// Open the popover also when the app starts at login (off by default).
   static let showTimerAtLogin = "showTimerAtLogin"
@@ -89,6 +93,8 @@ enum SettingsKey {
       SettingsKey.overlayEnabled: true,
       SettingsKey.overlaySkipFullscreen: true,
       SettingsKey.overlayWaitDuringCalls: false,
+      SettingsKey.overlayShowCat: true,
+      SettingsKey.overlayShowTip: true,
       SettingsKey.notificationsEnabled: true,
       SettingsKey.breakThroughFocus: true,
       SettingsKey.keepAwake: false,

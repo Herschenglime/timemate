@@ -10,6 +10,8 @@ struct AlertsSection: View {
   @AppStorage(SettingsKey.overlayEnabled) private var overlayEnabled = true
   @AppStorage(SettingsKey.overlaySkipFullscreen) private var overlaySkipFullscreen = true
   @AppStorage(SettingsKey.overlayWaitDuringCalls) private var overlayWaitDuringCalls = false
+  @AppStorage(SettingsKey.overlayShowCat) private var overlayShowCat = true
+  @AppStorage(SettingsKey.overlayShowTip) private var overlayShowTip = true
   @AppStorage(SettingsKey.overlaySkipDelay) private var skipDelay =
     BreakOverlayAccessibility.defaultSkipDelay
   @AppStorage(SettingsKey.alarmSound) private var alarmSound = AlarmSound.defaultName
@@ -52,6 +54,14 @@ struct AlertsSection: View {
         }
       }
       SettingsToggleRow(titleKey: "Enable Break Overlay", isOn: $overlayEnabled)
+      SettingsToggleRow(titleKey: "Show cat animation", isOn: $overlayShowCat)
+        .disabled(!overlayEnabled)
+        .help("The playing cat on the break screen. It shows on the main display only.")
+      SettingsToggleRow(titleKey: "Show relaxation tips", isOn: $overlayShowTip)
+        .disabled(!overlayEnabled)
+        .help(
+          "A short reminder on the break screen, such as to drink water or relax your shoulders."
+        )
       SettingsToggleRow(titleKey: "Don't interrupt full-screen apps", isOn: $overlaySkipFullscreen)
         .disabled(!overlayEnabled)
         .help(

@@ -19,8 +19,13 @@ final class BreakOverlayModel: ObservableObject {
 
   /// Why "+5 min" is disabled: "Already at the 180-minute limit".
   var extendLimitText: String { TimerIntentActions.extendText(.atLimit) }
-  /// The relaxation tip of the current break, shared by the windows on every screen.
+  /// The relaxation tip of the current break, shared by the windows on every screen;
+  /// empty while tips are turned off.
   @Published private(set) var tip: String
+  /// Whether the break screen shows the relaxation tip (Settings → Show relaxation tips).
+  @Published private(set) var showsTip: Bool
+  /// Whether the main screen's break screen shows the cat (Settings → Show cat animation).
+  @Published private(set) var showsCat: Bool
   /// Today's progress ("Today: 3/8 pomodoros · 75 min" and the streak), as in the popover;
   /// nil before the first pomodoro of the day, so the line is hidden.
   @Published private(set) var today: TodaySummary?
@@ -40,7 +45,10 @@ final class BreakOverlayModel: ObservableObject {
     self.timer = timer
     self.nextTip = tip
     self.defaults = defaults
-    self.tip = tip()
+    let showsTip = BreakOverlayContent.isShown(SettingsKey.overlayShowTip, in: defaults)
+    self.showsTip = showsTip
+    self.showsCat = BreakOverlayContent.isShown(SettingsKey.overlayShowCat, in: defaults)
+    self.tip = showsTip ? tip() : ""
     self.state = timer.state
     self.currentSessionType = timer.currentSessionType
     self.isWaitingToContinue = timer.isWaitingToContinue
@@ -69,10 +77,18 @@ final class BreakOverlayModel: ObservableObject {
     countdown.setLive(live)
   }
 
-  /// Picks the tip for a break screen that is about to appear. Rebuilding the windows
-  /// (a display change) must not call this, so the tip stays the same for the whole break.
+  /// Reads whether the cat and the tip show, and picks the tip, for a break screen that is
+  /// about to appear. Rebuilding the windows (a display change) must not call this, so the
+  /// break screen stays the same for the whole break.
+  func chooseContent() {
+    showsCat = BreakOverlayContent.isShown(SettingsKey.overlayShowCat, in: defaults)
+    showsTip = BreakOverlayContent.isShown(SettingsKey.overlayShowTip, in: defaults)
+    chooseTip()
+  }
+
+  /// Picks the tip of the next break screen; none while tips are turned off.
   func chooseTip() {
-    tip = nextTip()
+    tip = showsTip ? nextTip() : ""
   }
 
   /// One line: today's text, then the streak when it shows.

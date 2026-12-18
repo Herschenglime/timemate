@@ -59,9 +59,10 @@ struct BreakOverlayView: View {
 
         Spacer()
 
-        // Center: Image, Relaxation Tip & Timer
+        // Center: Image, Relaxation Tip & Timer. Hidden parts leave no gap, so the
+        // countdown stays in the middle.
         VStack(spacing: 30) {
-          if isPrimary {
+          if BreakOverlayContent.showsCat(isPrimary: isPrimary, catEnabled: model.showsCat) {
             Group {
               if BreakOverlayMotion.animatesCat(
                 reduceMotion: reduceMotion, isWaitingToContinue: model.isWaitingToContinue)
@@ -81,20 +82,26 @@ struct BreakOverlayView: View {
             .accessibilityHidden(true)
           }
 
-          VStack(spacing: 10) {
-            Text(LocalizedStringKey(model.tip))
-              .font(.system(size: 32, weight: .light))
-              .multilineTextAlignment(.center)
-              .foregroundColor(.white.opacity(0.9))
-              .padding(.horizontal, 40)
-              .opacity(isAnimating ? 1 : 0)
-              .offset(y: isAnimating || reduceMotion ? 0 : 20)
-              .animation(entrance(1.0, delay: 0.3), value: isAnimating)
+          if BreakOverlayContent.showsMessages(
+            showsTip: model.showsTip, hasToday: model.today != nil)
+          {
+            VStack(spacing: 10) {
+              if model.showsTip {
+                Text(LocalizedStringKey(model.tip))
+                  .font(.system(size: 32, weight: .light))
+                  .multilineTextAlignment(.center)
+                  .foregroundColor(.white.opacity(0.9))
+                  .padding(.horizontal, 40)
+                  .opacity(isAnimating ? 1 : 0)
+                  .offset(y: isAnimating || reduceMotion ? 0 : 20)
+                  .animation(entrance(1.0, delay: 0.3), value: isAnimating)
+              }
 
-            if let today = model.today {
-              BreakOverlayTodayView(summary: today)
-                .opacity(isAnimating ? 1 : 0)
-                .animation(entrance(1.0, delay: 0.6), value: isAnimating)
+              if let today = model.today {
+                BreakOverlayTodayView(summary: today)
+                  .opacity(isAnimating ? 1 : 0)
+                  .animation(entrance(1.0, delay: 0.6), value: isAnimating)
+              }
             }
           }
 

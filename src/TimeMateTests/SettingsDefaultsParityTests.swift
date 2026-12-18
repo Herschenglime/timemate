@@ -64,4 +64,13 @@ final class SettingsDefaultsParityTests: XCTestCase {
       XCTAssertEqual(defaults.object(forKey: key) as? Bool, false, key)
     }
   }
+
+  func testBreakScreenPartsAreRegisteredOnLikeTheirFallback() {
+    // Read with `BreakOverlayContent.isShown` (true when unset), so they must register on.
+    SettingsKey.registerDefaults(in: defaults)
+    for key in [SettingsKey.overlayShowCat, SettingsKey.overlayShowTip] {
+      XCTAssertEqual(defaults.object(forKey: key) as? Bool, true, key)
+      XCTAssertTrue(BreakOverlayContent.isShown(key, in: defaults), key)
+    }
+  }
 }
